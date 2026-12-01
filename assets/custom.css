@@ -1,23 +1,507 @@
-.custom-button {
-  background: linear-gradient(135deg, #007bff, #87cefa);
-  color: white;
-  border: none;
-  padding: .4rem .5rem;
-  font-size: 16px;
-  font-weight: bold;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: transform 0.2s, box-shadow 0.2s;
+/* ==========================================================================
+   Orthanc Explorer 2 — CHUSJ Neurochirurgie recherche
+   Modern, neutral dark theme. Loaded after OE2's own dark theme ("Theme": "dark").
+   Only overrides styles: no behaviour change. Safe to remove at any time.
+   ========================================================================== */
+
+/* ---------- 1. Palette ---------- */
+:root {
+  --ui-bg: #1a1d21;           /* page */
+  --ui-sidebar: #141619;      /* side menu */
+  --ui-surface: #1f2328;      /* table rows */
+  --ui-surface-2: #262b31;    /* header, filters, open study */
+  --ui-surface-3: #2f353c;    /* buttons, hover */
+  --ui-field: #16191c;        /* inputs */
+  --ui-line: #343a41;         /* borders */
+  --ui-line-soft: #2a2f35;    /* row separators */
+  --ui-text: #e7e9ec;
+  --ui-muted: #9aa3ad;
+  --ui-faint: #6d7680;
+  --ui-accent: #4c8dff;
+  --ui-accent-hover: #6aa1ff;
+  --ui-accent-soft: rgba(76, 141, 255, 0.14);
+  --ui-radius: 8px;
+  --ui-radius-sm: 6px;
+  --ui-font: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
+
+  /* OE2 variables */
+  --study-even-bg-color: var(--ui-surface);
+  --study-odd-bg-color: var(--ui-surface);
+  --study-hover-color: #282d33;
+  --study-selected-color: var(--ui-surface-2);
+  --study-details-bg-color: var(--ui-surface-2);
+  --study-list-remote-bg-color: var(--ui-surface-3);
+
+  --series-even-bg-color: #22272c;
+  --series-odd-bg-color: #22272c;
+  --series-hover-color: #2b3036;
+  --series-selected-color: #1d2125;
+  --series-details-bg-color: #1d2125;
+
+  --instance-odd-bg-color: #1d2125;
+  --instance-even-bg-color: #1d2125;
+  --instance-hover-color: #2b3036;
+  --instance-selected-color: #181b1f;
+  --instance-details-bg-color: #181b1f;
+
+  --study-table-header-bg-color: var(--ui-surface-2);
+  --study-table-filter-bg-color: var(--ui-surface-2);
+  --study-table-actions-bg-color: var(--ui-surface-2);
+  --table-filters-is-searching-color: var(--ui-accent);
+  --table-filters-is-not-searching-color: var(--ui-surface-3);
+
+  --nav-bar-width: 248px;
+  --nav-side-color: var(--ui-text);
+  --nav-side-bg-color: var(--ui-sidebar);
+  --nav-side-sub-bg-color: transparent;
+  --nav-side-selected-bg-color: var(--ui-accent-soft);
+  --nav-side-hover-bg-color: rgba(255, 255, 255, 0.05);
+  --nav-side-submenu-color: var(--ui-text);
+  --nav-side-active-border-color: var(--ui-accent);
+
+  --label-bg-color: var(--ui-accent-soft);
+  --form-placeholder-color: var(--ui-faint);
+
+  --bs-border-color: var(--ui-line);
+  --bs-body-bg: var(--ui-bg);
+  --bs-body-color: var(--ui-text);
+  --bs-link-color: var(--ui-accent);
+  --bs-link-color-rgb: 76, 141, 255;
+  --bs-link-hover-color: var(--ui-accent-hover);
+  --bs-link-hover-color-rgb: 106, 161, 255;
+  --bs-primary: var(--ui-accent);
+  --bs-primary-rgb: 76, 141, 255;
+  --bs-focus-ring-color: rgba(76, 141, 255, 0.35);
 }
 
-.custom-button:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 15px rgba(0, 123, 255, 0.4);
+/* ---------- 2. Base ---------- */
+html, body { background-color: var(--ui-bg); }
+
+#app,
+.nav-side-menu,
+.dp__main,
+.dp__input,
+.modal-content,
+.dropdown-menu {
+  font-family: var(--ui-font) !important;
 }
+
+body { color: var(--ui-text); }
+
+a { text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+:focus-visible {
+  outline: 2px solid var(--ui-accent) !important;
+  outline-offset: 2px;
+}
+input:focus-visible, select:focus-visible, textarea:focus-visible, .dp__input:focus-visible { outline: none !important; }
+
+* { scrollbar-width: thin; scrollbar-color: var(--ui-line) transparent; }
+
+/* ---------- 3. Side menu ---------- */
+.nav-side-layout { border-right: 1px solid var(--ui-line-soft); }
+
+.nav-side-menu { font-weight: 400 !important; font-size: 13px !important; }
 
 .custom-logo {
-  padding: 4px !important;
-  max-width: 100% !important;
+  display: block;
+  width: calc(100% - 24px) !important;
+  max-width: none !important;
   height: auto !important;
-  background-color: white !important;
+  margin: 12px auto 4px;
+  padding: 10px 12px !important;
+  background-color: #fff !important;
+  border-radius: 10px;
+}
+
+.powered-by-orthanc { margin: 6px 0 2px; font-size: 11px; color: var(--ui-faint); }
+.powered-by-orthanc > img { max-width: 42% !important; opacity: 0.55; }
+
+.orthanc-name {
+  border-bottom: 1px solid var(--ui-line-soft) !important;
+  margin: 0 12px 10px !important;
+  padding-bottom: 10px;
+}
+.orthanc-name p { margin: 0 !important; font-size: 13px; font-weight: 600 !important; color: var(--ui-muted); }
+
+.menu-list { margin: 0 10px !important; font-size: 13.5px !important; }
+
+.nav-side-menu li {
+  margin: 0 0 2px 0 !important;
+  padding: 0 8px !important;
+  line-height: 36px !important;
+  border: 0 !important;
+  border-radius: var(--ui-radius);
+  color: var(--ui-text);
+  transition: background-color 0.12s ease;
+}
+.nav-side-menu li.fix-router-link { margin-left: 0 !important; }
+.nav-side-menu li:hover { background-color: var(--nav-side-hover-bg-color) !important; border: 0 !important; }
+.nav-side-menu li.active,
+.nav-side-menu ul .active,
+.nav-side-menu li .active {
+  border: 0 !important;
+  background-color: var(--ui-accent-soft) !important;
+  color: #fff;
+  box-shadow: inset 3px 0 0 var(--ui-accent);
+}
+.nav-side-menu li a i,
+.nav-side-menu .menu-icon { color: var(--ui-muted); width: 18px; padding: 0 !important; margin-right: 10px; text-align: center; }
+.nav-side-menu li.active i,
+.nav-side-menu li:hover i { color: var(--ui-text); }
+
+.nav-side-menu ul .sub-menu li,
+.nav-side-menu li .sub-menu li {
+  line-height: 30px !important;
+  padding-left: 30px !important;
+  border: 0 !important;
+  font-size: 13px;
+  color: var(--ui-muted);
+}
+.nav-side-menu ul .sub-menu li:before,
+.nav-side-menu li .sub-menu li:before { display: none; }
+.nav-side-menu ul .sub-menu li:hover,
+.nav-side-menu li .sub-menu li:hover { border: 0 !important; color: var(--ui-text); }
+
+.nav-side-menu .study-count,
+.nav-side-menu li .study-count {
+  font-size: 12px;
+  color: var(--ui-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.bottom-side-bar-button .btn,
+.bottom-side-bar .btn {
+  background: transparent !important;
+  border: 1px solid var(--ui-line) !important;
+  color: var(--ui-muted) !important;
+  border-radius: var(--ui-radius-sm) !important;
+  font-size: 12.5px;
+}
+.bottom-side-bar .btn:hover { color: var(--ui-text) !important; border-color: var(--ui-faint) !important; }
+
+/* ---------- 4. Study table: header and filters ---------- */
+.study-table { font-size: 13.5px; margin-bottom: 0; }
+
+.study-column-titles > th {
+  background-color: var(--ui-surface-2) !important;
+  color: var(--ui-muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  padding-top: 10px !important;
+}
+.title-text { border: 0 !important; padding-left: 4px !important; }
+.title-text.is-orderable:hover { color: var(--ui-text); }
+.title-arrow { color: var(--ui-accent); font-size: 12px !important; }
+
+.study-table-filters > th { padding-top: 2px !important; padding-bottom: 6px !important; }
+
+input.form-control.study-list-filter,
+.study-table-filters .dp__input,
+.study-details-table .form-control,
+.study-details-table .form-select {
+  height: 32px;
+  margin: 0 !important;
+  padding: 4px 10px !important;
+  background-color: var(--ui-field) !important;
+  color: var(--ui-text) !important;
+  border: 1px solid var(--ui-line) !important;
+  border-radius: var(--ui-radius-sm) !important;
+  font-size: 13px;
+  box-shadow: none !important;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+.study-table-filters .dp__input { padding-right: 28px !important; }
+input.form-control.study-list-filter:hover,
+.study-table-filters .dp__input:hover { border-color: #4a525b !important; }
+input.form-control.study-list-filter:focus,
+.study-table-filters .dp__input:focus,
+.study-table-filters .dp__input_focus {
+  border-color: var(--ui-accent) !important;
+  box-shadow: 0 0 0 3px var(--ui-accent-soft) !important;
+}
+.study-table-filters .dp__icon { color: var(--ui-faint); }
+
+.is-invalid-filter {
+  border-color: #e5534b !important;
+  box-shadow: 0 0 0 3px rgba(229, 83, 75, 0.2) !important;
+}
+
+/* clear / search button at the start of the filter row */
+button.form-control.study-list-filter,
+.study-table-filters .filter-button {
+  height: 32px;
+  margin: 0 !important;
+  border-radius: var(--ui-radius-sm) !important;
+  border: 1px solid var(--ui-line) !important;
+  background-color: var(--ui-surface-3) !important;
+  color: var(--ui-muted) !important;
+}
+button.form-control.study-list-filter:hover,
+.study-table-filters .filter-button:hover { color: var(--ui-text) !important; border-color: var(--ui-faint) !important; }
+.study-table-filters .is-searching { background-color: var(--ui-accent) !important; border-color: var(--ui-accent) !important; color: #fff !important; }
+.study-table-filters .is-not-searching { background-color: var(--ui-surface-3) !important; border-color: var(--ui-line) !important; }
+
+/* actions row (bulk buttons + status message) */
+.study-table-actions > th { padding-top: 0 !important; padding-bottom: 8px !important; border-bottom: 1px solid var(--ui-line) !important; }
+
+.study-list-bulk-buttons .btn,
+.study-table-actions .btn-secondary {
+  background-color: transparent !important;
+  border: 1px solid var(--ui-line) !important;
+  color: var(--ui-muted) !important;
+  border-radius: var(--ui-radius-sm) !important;
+}
+.study-list-bulk-buttons .btn:not(:disabled):hover,
+.study-table-actions .btn-secondary:not(:disabled):hover { background-color: var(--ui-surface-3) !important; color: var(--ui-text) !important; }
+.study-list-bulk-buttons .btn:disabled { opacity: 0.4; }
+
+.study-list-alert.alert {
+  display: inline-flex;
+  align-items: center;
+  width: auto !important;
+  margin: 2px 0 0 !important;
+  padding: 4px 12px !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background-color: var(--ui-surface-3) !important;
+  color: var(--ui-muted) !important;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.study-list-alert.alert-danger { background-color: rgba(229, 83, 75, 0.16) !important; color: #ff8a84 !important; }
+.study-list-alert .alert-icon { margin-right: 8px !important; font-size: 12px; }
+
+/* ---------- 5. Study rows ---------- */
+/* one separator per study (each study is its own tbody) */
+.study-table > tbody { border-bottom: 1px solid var(--ui-line-soft); }
+.study-table > tbody > tr,
+.study-table > tbody > tr > td { border: 0 !important; }
+.study-table > tbody > tr > td {
+  padding-top: 9px !important;
+  padding-bottom: 9px !important;
+  vertical-align: middle;
+  color: var(--ui-text);
+}
+.study-table > tbody > tr > td.label-row { padding-top: 0 !important; padding-bottom: 8px !important; }
+.study-table > tbody > tr.study-row-show-labels > td { padding-bottom: 4px !important; }
+.study-table > tbody > tr:first-child { cursor: pointer; }
+.study-table > tbody > tr:first-child:hover > * { background-color: var(--study-hover-color) !important; }
+
+.study-table > tbody .form-check { margin: 0; padding-left: 1.6em; min-height: 0; display: flex; align-items: center; }
+.study-table > tbody .form-check-input { margin-top: 0; }
+
+/* "select all" checkbox and the number of selected studies */
+.study-table-actions .form-check { display: flex; align-items: center; gap: 8px; min-height: 0; margin-bottom: 0; }
+.study-table-actions .form-check-input { margin-top: 0; }
+.study-table-actions .form-check > span {
+  min-width: 1.6em;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background-color: var(--ui-accent-soft);
+  color: #a9c8ff;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.study-table-actions .form-check > span:empty { display: none; }
+.td-viewer-icon i { vertical-align: middle; }
+
+.td-viewer-icon a, .td-viewer-icon i, .td-pdf-icon i { color: var(--ui-faint); transition: color 0.12s ease; }
+.td-viewer-icon a:hover i, .td-viewer-icon:hover i { color: var(--ui-accent); }
+
+/* open study: same surface for the row and its details, accent bar on the left */
+.study-table > tbody > tr.study-row-expanded,
+.study-table > tbody > tr.study-details-expanded { border: 0 !important; }
+.study-table > tbody > tr.study-row-expanded > td {
+  background-color: var(--ui-surface-2) !important;
+  font-weight: 600 !important;
+  border-bottom: 0;
+}
+.study-table > tbody > tr.study-row-expanded > td:first-child,
+.study-table > tbody > tr.study-details-expanded > td:first-child { box-shadow: inset 3px 0 0 var(--ui-accent); }
+.study-table > tbody > tr.study-details-expanded > td {
+  background-color: var(--ui-surface-2) !important;
+  padding-bottom: 18px !important;
+}
+
+/* labels */
+.label.badge,
+.tags-badge.bg-info {
+  background-color: var(--ui-accent-soft) !important;
+  color: #a9c8ff !important;
+  border: 1px solid rgba(76, 141, 255, 0.35);
+  border-radius: 999px;
+  font-weight: 500;
+  padding: 3px 9px;
+}
+
+/* ---------- 6. Study details ---------- */
+.study-details-table {
+  margin: 14px 0 0 3% !important;
+  width: 96% !important;
+  font-size: 13px !important;
+}
+.study-details-table > :not(caption) > * > *,
+.study-details-table > * > * { background-color: transparent !important; border: 0 !important; }
+
+.study-details-table ul { padding-left: 0; margin-bottom: 0; }
+.study-details-table li { padding: 3px 0; align-items: baseline; }
+
+.details-label {
+  flex: 0 0 11.5rem;
+  max-width: none !important;
+  color: var(--ui-muted);
+  font-weight: 500 !important;
+}
+.details {
+  margin-left: 0 !important;
+  max-width: none !important;
+  flex: 0 1 auto;
+  color: var(--ui-text);
+  font-weight: 500 !important;
+}
+.btn-clipboard {
+  margin-left: 6px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--ui-faint);
+  opacity: 0;
+  transition: opacity 0.12s ease, color 0.12s ease;
+}
+.study-details-table li:hover .btn-clipboard,
+.btn-clipboard:focus-visible { opacity: 1; }
+.btn-clipboard:hover { color: var(--ui-accent); }
+
+.info-text { margin-top: 10px; color: var(--ui-muted); }
+
+/* labels editor */
+.study-details-table .form-control.dropdown { min-height: 34px; height: auto; }
+.study-details-table .form-control input { color: var(--ui-text); }
+
+/* action buttons */
+.study-button-group > div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.study-button-group .custom-button-group { gap: 6px; }
+.study-button-group .btn,
+.study-button-group a.btn {
+  width: 38px;
+  height: 38px;
+  margin: 0 !important;
+  padding: 0 !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ui-radius) !important;
+  border: 1px solid var(--ui-line) !important;
+  background-color: var(--ui-surface-3) !important;
+  color: var(--ui-text) !important;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+.study-button-group .btn:not(:disabled):hover { background-color: #3a414a !important; border-color: #4a525b !important; }
+.study-button-group .btn.dropdown-toggle { width: auto; padding: 0 10px !important; }
+.study-button-group i { font-size: 1.05rem !important; line-height: 1; }
+.study-button-group .btn.btn-danger:hover,
+.study-button-group .btn:has(.bi-trash):hover { background-color: rgba(229, 83, 75, 0.18) !important; border-color: rgba(229, 83, 75, 0.5) !important; color: #ff8a84 !important; }
+
+/* viewers and custom buttons (OHIF, SurgeryFlow): the accent */
+.custom-button,
+.study-button-group .btn.btn-primary,
+.study-button-group .btn.custom-button {
+  background: var(--ui-accent) !important;
+  border-color: var(--ui-accent) !important;
+  color: #fff !important;
+  font-size: inherit;
+  font-weight: 500;
+  transform: none;
+  box-shadow: none;
+}
+.custom-button:hover,
+.study-button-group .btn.btn-primary:hover,
+.study-button-group .btn.custom-button:hover {
+  background: var(--ui-accent-hover) !important;
+  border-color: var(--ui-accent-hover) !important;
+  transform: none;
+  box-shadow: none;
+}
+
+/* ---------- 7. Series and instances ---------- */
+.series-table { font-size: 13px; margin-top: 6px; border-radius: var(--ui-radius); overflow: hidden; }
+.series-table > :first-child { border-bottom: 1px solid var(--ui-line) !important; }
+.series-table > thead th,
+.series-table-header {
+  background-color: transparent !important;
+  color: var(--ui-muted);
+  font-size: 12px;
+  font-weight: 600;
+  padding-top: 8px !important;
+  padding-bottom: 8px !important;
+}
+.series-table > tbody > tr > td { border-bottom: 1px solid var(--ui-line-soft); padding-top: 7px !important; padding-bottom: 7px !important; }
+.series-table > tbody > tr:last-child > td { border-bottom: 0; }
+.series-row-expanded, .series-details-expanded { border: 0 !important; }
+.series-row-expanded > td { font-weight: 600 !important; }
+
+.form-check-input {
+  background-color: var(--ui-field);
+  border-color: #4a525b;
+}
+.form-check-input:checked,
+.form-check-input:indeterminate { background-color: var(--ui-accent); border-color: var(--ui-accent); }
+
+/* ---------- 8. Shared components ---------- */
+.btn-primary {
+  --bs-btn-bg: var(--ui-accent);
+  --bs-btn-border-color: var(--ui-accent);
+  --bs-btn-hover-bg: var(--ui-accent-hover);
+  --bs-btn-hover-border-color: var(--ui-accent-hover);
+  --bs-btn-active-bg: var(--ui-accent);
+  --bs-btn-active-border-color: var(--ui-accent);
+}
+.btn-secondary {
+  --bs-btn-bg: var(--ui-surface-3);
+  --bs-btn-border-color: var(--ui-line);
+  --bs-btn-hover-bg: #3a414a;
+  --bs-btn-hover-border-color: #4a525b;
+  --bs-btn-color: var(--ui-text);
+  --bs-btn-hover-color: #fff;
+}
+
+.dropdown-menu {
+  background-color: var(--ui-surface-2);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  padding: 4px;
+}
+.dropdown-item { border-radius: var(--ui-radius-sm); color: var(--ui-text); }
+.dropdown-item:hover, .dropdown-item:focus { background-color: var(--ui-surface-3); }
+
+.modal-content {
+  background-color: var(--ui-surface-2);
+  border: 1px solid var(--ui-line);
+  border-radius: 12px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+}
+.modal-header, .modal-footer { border-color: var(--ui-line-soft); }
+
+.toast { border-radius: var(--ui-radius); border: 1px solid var(--ui-line); }
+
+/* datepicker popup */
+.dp__theme_dark {
+  --dp-background-color: var(--ui-surface-2);
+  --dp-text-color: var(--ui-text);
+  --dp-hover-color: var(--ui-surface-3);
+  --dp-primary-color: var(--ui-accent);
+  --dp-border-color: var(--ui-line);
+  --dp-menu-border-color: var(--ui-line);
+  --dp-border-color-hover: #4a525b;
+  --dp-border-radius: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
 }

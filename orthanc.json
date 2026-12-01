@@ -4,6 +4,17 @@
   "DicomAet": "NEUROCHIR_RECH",
   "DicomPort": 4242,
   "DicomModalities": {
+    "Planning-MedTronic": {
+      "AET": "AE_NEURONAVPS",
+      "Host": "172.23.202.52",
+      "Port": 104,
+      "Manufacturer": "Generic",
+      "AllowEcho": true,
+      "AllowFind": true,
+      "AllowGet": true,
+      "AllowMove": true,
+      "AllowStore": true
+    }
   },
   "Name": "CHUSJ Neurochirurgie recherche",
   "OrthancExplorer2": {
@@ -19,6 +30,9 @@
       "ShareDurations": [0, 7, 15, 30, 90, 365],
       "EnableOpenInOhifViewer3": true,
       "AutoAddWildcardsToSearchFields": true,
+      "DateFormat": "yyyy-MM-dd",
+      // OE2_DOLLAR (jamais defini) sert a ecrire un dollar : le conteneur remplace les variables au demarrage
+      "PatientNameFormatting": "${OE2_DOLLAR:-$}1, ${OE2_DOLLAR:-$}2",
       "OhifViewer3PublicRoot": "http://pacs-neuro/orthanc/ohif/",
       "ViewersOrdering": ["ohif", "ohif-seg"],
       "CustomButtons": {

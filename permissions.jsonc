@@ -31,5 +31,13 @@
       ]
     }
   },
-  "available-labels": []
+  "available-labels": [
+    "external",
+    "XNAT_IN_PROGRESS",
+    "XNAT_SENT",
+    "XNAT_OK",
+    "XNAT_PARTIAL",
+    "XNAT_MISSING",
+    "XNAT_ERROR"
+  ]
 }

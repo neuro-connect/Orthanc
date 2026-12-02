@@ -20,7 +20,7 @@
         "EnableOpenInOhifViewer3": true,
         "AutoAddWildcardsToSearchFields": true,
       "DateFormat": "yyyy-MM-dd",
-      // OE2_DOLLAR (jamais defini) sert a ecrire un dollar : le conteneur remplace les variables au demarrage
+      // OE2_DOLLAR is never defined: it writes a literal dollar sign, because the container substitutes variables at startup
       "PatientNameFormatting": "${OE2_DOLLAR:-$}1, ${OE2_DOLLAR:-$}2",
         "OhifViewer3PublicRoot": "http://localhost/orthanc/ohif/",
         "ViewersOrdering" : [
@@ -54,10 +54,51 @@
             },
             "Refresh": true,
             "StartMessage": "Running Epinsight"
+        },
+        // XNAT bridge (plugins/xnat-plugin): acts on the whole patient, the result is an XNAT_* label on each study
+        {
+            "HttpMethod": "POST",
+            "Id": "xnat-send",
+            "Tooltip": "Send this patient to XNAT (all their studies, only what is missing)",
+            "Icon": "bi bi-cloud-arrow-up",
+            "Url": "../../xnat/send",
+            "Payload": { "id": "{UUID}" },
+            "Refresh": true,
+            "StartMessage": "Sending the patient to XNAT: reload the page to follow the XNAT_* labels"
+        },
+        {
+            "HttpMethod": "POST",
+            "Id": "xnat-compare",
+            "Tooltip": "Compare this patient with XNAT (nothing is sent)",
+            "Icon": "bi bi-cloud-check",
+            "Url": "../../xnat/compare",
+            "Payload": { "id": "{UUID}" },
+            "Refresh": true,
+            "StartMessage": "Comparing the patient with XNAT: reload the page to see the XNAT_* labels"
         }],
         "instance": [],
         "series": [],
-        "bulk-studies": []
+        "bulk-studies": [
+        {
+            "HttpMethod": "POST",
+            "Id": "xnat-send-bulk",
+            "Tooltip": "Send the patients of the selected studies to XNAT (only what is missing)",
+            "Icon": "bi bi-cloud-arrow-up",
+            "Url": "../../xnat/send",
+            "Payload": { "orthanc-ids": "{JsonArrayUUIDs}" },
+            "Refresh": false,
+            "StartMessage": "Sending the patients to XNAT (one at a time): reload the list to follow the XNAT_* labels"
+        },
+        {
+            "HttpMethod": "POST",
+            "Id": "xnat-compare-bulk",
+            "Tooltip": "Compare the patients of the selected studies with XNAT",
+            "Icon": "bi bi-cloud-check",
+            "Url": "../../xnat/compare",
+            "Payload": { "orthanc-ids": "{JsonArrayUUIDs}" },
+            "Refresh": false,
+            "StartMessage": "Comparing the patients with XNAT: reload the list to see the XNAT_* labels"
+        }]
         }
         },
         "Tokens" : {
@@ -90,7 +131,9 @@
         "CheckedLevel": "studies",
         "ExtraPermissions": [
         ["post", "^/surgeryflow-apply$", "download|all"],
-        ["post", "^/epinsight-apply$", "download|all"]
+        ["post", "^/epinsight-apply$", "download|all"],
+        ["post", "^/xnat/send$", "send|all"],
+        ["post", "^/xnat/compare$", "view|all"]
         ],
         "EnableAuditLogs": true
     },

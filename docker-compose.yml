@@ -20,7 +20,11 @@ services:
       PYTHONIOENCODING: "utf-8"
 
   orthanc:
-    build: orthanc
+    build:
+      context: orthanc
+      additional_contexts:
+        # xnat-tools library, installed in the image for the XNAT bridge (plugins/xnat-plugin)
+        xnat_tools: ${XNAT_TOOLS_DIR:-../xnat-tools}
     volumes:
       - orthanc-storage:/var/lib/orthanc/db
       - ${ORTHANC_CONFIG:-./orthanc.json}:/etc/orthanc/orthanc.json:ro
@@ -30,6 +34,9 @@ services:
       - /tmp:/tmp
       - /data:/data
     ports: ["4242:4242"]
+    networks:
+      - default
+      - xnat-network # XNAT bridge: reaches xnat-web directly
     depends_on: [orthanc-db]
     restart: unless-stopped
     environment:
@@ -45,6 +52,12 @@ services:
       BREVO_API_KEY: "${BREVO_API_KEY}"
       BREVO_EMAIL: "${SENDER_EMAIL}"
       BREVO_NAME: "${SENDER_NAME}"
+      # XNAT bridge (plugins/xnat-plugin/README.md)
+      XNAT_URL: "${XNAT_URL:-http://xnat-web:8080}"
+      XNAT_PROJECT: "${XNAT_PROJECT:-chusj_patients}"
+      XNAT_USER: "${XNAT_USER:-}"
+      XNAT_PASS: "${XNAT_PASS:-}"
+      ANONYMIZATION_KEY: "${ANONYMIZATION_KEY:-}"
     deploy:
       resources:
         reservations:

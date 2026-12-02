@@ -1,0 +1,6 @@
+{
+    "name": "XNAT",
+    "description": "XNAT bridge: compares studies with XNAT and sends what is missing (pseudonymized subject created if needed)",
+    "version": "1.0.0",
+    "endpoint": "/xnat/send"
+}

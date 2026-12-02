@@ -33,3 +33,7 @@ An email template for Keycloak is available in the `email_theme` folder and can 
 ## Orthanc UI
 
 You can connect to orthanc at [http://localhost/orthanc/ui/app/](http://localhost/orthanc/ui/app/) with your credentials.
+
+## XNAT bridge
+
+The *Send this patient to XNAT* and *Compare this patient with XNAT* buttons (study page and study selection) send whole patients to XNAT with the xnat-tools rules: pseudonymized subject created if needed, same session labels, only the missing series. See [plugins/xnat-plugin/README.md](plugins/xnat-plugin/README.md).

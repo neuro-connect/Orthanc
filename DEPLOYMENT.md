@@ -1,6 +1,6 @@
 # Orthanc PACS — Guide de déploiement
 
-Infrastructure Docker Compose pour un serveur PACS Orthanc avec authentification Keycloak (SSO), visualisation OHIF/Stone Web Viewer, envoi d'email via Brevo, et pipelines d'analyse (SurgeryFlow, Epinsight).
+Infrastructure Docker Compose pour un serveur PACS Orthanc avec authentification Keycloak (SSO), visualisation OHIF/Stone Web Viewer, envoi d'email via Brevo, pipelines d'analyse (SurgeryFlow, Epinsight) et passerelle vers XNAT.
 
 ## Sommaire
 
@@ -28,12 +28,15 @@ Tout le trafic web passe par `nginx`, qui route vers `orthanc`, `keycloak` et `o
 
 Les plugins `surgeryflow-plugin` et `epinsight-plugin` tournent **dans** le conteneur `orthanc` mais lancent chacun un second conteneur Docker (`docker run --gpus=all ...`) via le socket Docker de l'hôte monté en volume (`/var/run/docker.sock`). C'est pourquoi ce socket est monté dans le service `orthanc`.
 
+Le plugin `xnat-plugin` (passerelle XNAT) tourne aussi dans le conteneur `orthanc`, sans GPU ni conteneur supplémentaire : il appelle XNAT directement (`http://xnat-web:8080`) via le réseau Docker `xnat-network`, que le service `orthanc` rejoint. Il utilise la bibliothèque [xnat-tools](https://github.com/neuro-connect/xnat-tools), installée dans l'image au build. Détails : [plugins/xnat-plugin/README.md](plugins/xnat-plugin/README.md).
+
 ## Prérequis
 
 - Docker Engine + plugin Docker Compose (`docker compose`, v2).
 - **GPU NVIDIA + [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html)** installés sur l'hôte si les boutons SurgeryFlow / Epinsight sont utilisés — ces pipelines lancent des conteneurs `--gpus=all`.
 - Accès Docker Hub (ou registre équivalent) pour tirer les images `onsetlab/surgeryflow:*` et `onsetlab/epinsight:*` utilisées par les plugins.
 - Un compte [Brevo](https://www.brevo.com) avec une adresse d'expéditeur vérifiée et une clé API — utilisé pour tous les emails sortants (reset mot de passe Keycloak, notifications de fin de job IA).
+- Pour la passerelle XNAT : la stack XNAT ([xnat-prod-infra](https://github.com/neuro-connect/xnat-infrastructure)) démarrée avant celle-ci (elle crée le réseau `xnat-network`), et le dépôt `xnat-tools` cloné à côté de ce dépôt (`../xnat-tools`, ou chemin donné par `XNAT_TOOLS_DIR`).
 - Un hostname/domaine accessible par les utilisateurs finaux (ex. `chum67945`, ou `localhost` pour un test local). Cette valeur doit être cohérente partout où elle apparaît (voir [Configuration](#configuration)).
 
 ## Démarrage rapide
@@ -77,6 +80,9 @@ Passer ensuite par la section [Post-déploiement](#post-déploiement-keycloak) p
 | `KC_DB_PASSWORD` / `POSTGRES_PASSWORD` (keycloak-db) | `keycloak`, `keycloak-db` | Doivent être identiques entre les deux services |
 | `KC_HOSTNAME` | `keycloak` | Hostname public — doit correspondre à `PUBLIC_*_ROOT` ci-dessus |
 | `BREVO_API_KEY`, `SENDER_EMAIL`, `SENDER_NAME` | `smtp-to-brevo` | Mêmes infos Brevo que côté `orthanc`, réutilisées pour les emails Keycloak |
+| `XNAT_USER`, `XNAT_PASS` | `orthanc` | Compte XNAT de la passerelle (ex. `orthanc-bridge`, membre du projet). Dans `.env` |
+| `ANONYMIZATION_KEY` | `orthanc` | Clé de pseudonymisation des sujets XNAT : **la même** que dans `xnat-tools/.env`, sinon les IDs de sujets diffèrent. Dans `.env` |
+| `XNAT_URL`, `XNAT_PROJECT`, `XNAT_TOOLS_DIR` | `orthanc` | Optionnels : `http://xnat-web:8080`, `chusj_patients`, `../xnat-tools` par défaut |
 | `USERS` | `orthanc-auth-service` | Mot de passe du `share-user` technique utilisé pour signer les liens de partage |
 
 Toutes les URLs `http://localhost/...` du template doivent être remplacées de façon cohérente par le hostname réel du déploiement.
@@ -89,10 +95,11 @@ Toutes les URLs `http://localhost/...` du template doivent être remplacées de 
 | `DicomModalities` | PACS/modalités distants autorisés à communiquer avec Orthanc. Deux formats supportés : `{"AET": "...", "Host": "...", "Port": ...}` (objet) ou `["AET", "Host", Port]` (tableau) |
 | `OrthancExplorer2.CustomLogoUrl`, `CustomTitle`, `Theme` | Branding de l'interface (voir [Customisation](#customisation)) |
 | `OrthancExplorer2.UiOptions.OhifViewer3PublicRoot` | Doit correspondre à `PUBLIC_OHIF_ROOT` dans `docker-compose.yml` |
-| `OrthancExplorer2.UiOptions.CustomButtons.study` | Boutons custom (déclenchent les pipelines IA) |
+| `OrthancExplorer2.UiOptions.CustomButtons.study` | Boutons custom sur la page d'une étude (pipelines IA, passerelle XNAT) |
+| `OrthancExplorer2.UiOptions.CustomButtons.bulk-studies` | Boutons custom sur une sélection d'études (passerelle XNAT) |
 | `OrthancExplorer2.Keycloak.Url` | URL publique de Keycloak, doit correspondre à `KC_HOSTNAME` |
 | `Authorization.WebServicePassword` | Doit être identique au mot de passe `share-user` défini dans `USERS` (docker-compose) |
-| `Authorization.ExtraPermissions` | Autorise chaque endpoint custom (`surgeryflow-apply`, `epinsight-apply`, ...) — à compléter à chaque nouveau plugin |
+| `Authorization.ExtraPermissions` | Autorise chaque endpoint custom (`surgeryflow-apply`, `epinsight-apply`, `xnat/send`, `xnat/compare`, ...) — à compléter à chaque nouveau plugin |
 
 ### `permissions.jsonc` — rôles et permissions
 
@@ -127,7 +134,9 @@ Chaque bouton dans `orthanc.json` → `CustomButtons.study` appelle un endpoint 
 4. Autoriser l'endpoint dans `Authorization.ExtraPermissions`.
 5. Reporter les étapes 3-4 dans `template_orthanc.json` pour que le template reste à jour.
 
-Les plugins existants (`surgeryflow-plugin`, `epinsight-plugin`) lancent un conteneur Docker GPU (`docker run --gpus=all onsetlab/...`) depuis le conteneur `orthanc` et envoient une notification par email (via `smtp-to-brevo`/Brevo) à la fin du job — voir `notifications.py` dans chaque dossier de plugin.
+Les plugins `surgeryflow-plugin` et `epinsight-plugin` lancent un conteneur Docker GPU (`docker run --gpus=all onsetlab/...`) depuis le conteneur `orthanc` et envoient une notification par email (via `smtp-to-brevo`/Brevo) à la fin du job — voir `notifications.py` dans chaque dossier de plugin. Le plugin `xnat-plugin` traite le patient entier et affiche son résultat en label sur chaque étude (`XNAT_OK`, `XNAT_PARTIAL`, ...) ; ces labels doivent figurer dans `available-labels` de `permissions.jsonc` : voir [plugins/xnat-plugin/README.md](plugins/xnat-plugin/README.md).
+
+Après une modification de `xnat-tools`, reconstruire l'image (`docker compose build orthanc && docker compose up -d orthanc`) : la bibliothèque est copiée dans l'image, pas montée.
 
 ### Modalités DICOM distantes
 

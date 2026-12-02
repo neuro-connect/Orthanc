@@ -29,3 +29,11 @@ sys.path.append(surgeryflow_plugin_path)
 
 # Import the epinsight module
 from surgeryflow import *
+
+# Orthanc -> XNAT bridge (plugins/xnat-plugin). Needs the xnat-tools library installed in the image:
+# if it is missing, only this plugin is disabled.
+sys.path.append(os.path.join(current_dir, "xnat-plugin"))
+try:
+    import xnat_bridge
+except ImportError as exc:
+    orthanc.LogError(f"XNAT bridge disabled: {exc} (rebuild the orthanc image, see plugins/xnat-plugin/README.md)")

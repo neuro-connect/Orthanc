@@ -1,6 +1,6 @@
 {
     "name": "Epinsight",
-    "description": "Pipeline de neuroimagerie pour l'analyse de l'épilepsie",
+    "description": "Neuroimaging pipeline for epilepsy analysis",
     "version": "1.0.2",
     "endpoint": "/epinsight-apply"
 }

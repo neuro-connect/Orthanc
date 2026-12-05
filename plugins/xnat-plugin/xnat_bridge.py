@@ -9,11 +9,15 @@ The whole patient of each study is processed: all of their studies in Orthanc.
 
 The result is a label on each study of the patient (visible in the study list):
     XNAT_IN_PROGRESS   being compared or sent
-    XNAT_SENT          sent; XNAT archives it about 10 minutes later, then the patient is compared again
+    XNAT_SENT          sent; XNAT archives it about 10 minutes later: as soon as XNAT shows it, the patient
+                       is compared again
     XNAT_OK            the study is complete in XNAT
     XNAT_PARTIAL       the study is in XNAT but some series are missing
     XNAT_MISSING       the study is not in XNAT
-    XNAT_ERROR         see the logs: docker logs orthanc-orthanc-1 2>&1 | grep "XNAT bridge"
+    XNAT_ERROR         see the logs
+
+Follow the progress live, as in the terminal with the upload scripts:
+    docker logs -f --since 10m orthanc-orthanc-1 2>&1 | sed -nu 's/.*XNAT bridge: //p'
 
 The XNAT part is done by the xnat-tools library (installed in the Orthanc image), the same code as the
 upload scripts: subject ID = encrypted PatientID, sessions named <subject>_<MODALITY>_<n>,
@@ -50,8 +54,8 @@ from xnat_tools.subjects import create_or_update_subject, normalize_gender
 PROJECT = os.getenv("XNAT_PROJECT", "chusj_patients")
 
 # XNAT archives a session about 10 minutes after receiving its last file ("sessionArchiveTimeoutInterval").
-# After a send, the patient is compared again automatically once this delay has passed.
-MINUTES_BEFORE_COMPARING_AGAIN = int(os.getenv("XNAT_COMPARE_AFTER_SEND_MINUTES", "20"))
+# After a send, the plugin checks every 30 seconds whether XNAT shows the sent sessions, for at most:
+MINUTES_TO_WAIT_FOR_XNAT = int(os.getenv("XNAT_WAIT_MINUTES", "20"))
 
 LABEL_IN_PROGRESS = "XNAT_IN_PROGRESS"
 LABEL_SENT = "XNAT_SENT"
@@ -66,9 +70,9 @@ LABEL_FOR_STATUS = {"DONE": LABEL_OK, "PARTIAL": LABEL_PARTIAL, "NEW": LABEL_MIS
 # Patients are processed one at a time, in the background.
 one_patient_at_a_time = threading.Lock()
 
-# Orthanc patient ID -> time of the last send. Until XNAT has archived the sent sessions, they are
-# invisible in XNAT: sending again would create them twice, so the buttons wait for the automatic comparison.
-last_send_time = {}
+# Orthanc patient ID -> (XNAT subject, labels of the sessions just sent). Until XNAT has archived them,
+# they are invisible in XNAT: sending again would create them twice, so until then the buttons only compare.
+sessions_being_archived = {}
 
 
 class BridgeError(Exception):
@@ -77,6 +81,27 @@ class BridgeError(Exception):
 
 def log(message):
     orthanc.LogWarning(f"XNAT bridge: {message}")
+
+
+class LogEachLine(io.TextIOBase):
+    """Takes the place of the terminal while a patient is processed: each line printed by xnat-tools
+    (plan, upload progress) is written in the Orthanc logs as soon as it is complete, so it can be
+    followed live with "docker logs -f". xnat-tools sends two sessions at the same time, from two
+    threads: each thread keeps its own unfinished line, so their lines do not get mixed."""
+
+    def __init__(self, patient_id):
+        self.prefix = f"[{patient_id[:8]}] "
+        self.unfinished_line = {}  # thread -> text printed since its last end of line
+
+    def write(self, text):
+        thread = threading.get_ident()
+        lines = (self.unfinished_line.pop(thread, "") + text).split("\n")
+        if lines[-1]:  # no end of line yet: keep it for the next write
+            self.unfinished_line[thread] = lines[-1]
+        for line in lines[:-1]:
+            if line.strip():
+                log(self.prefix + line)
+        return len(text)
 
 
 def get_json(uri):
@@ -214,6 +239,7 @@ def read_studies(patient_id, staging_folder):
 def write_files_to_send(plans):
     """Copy from Orthanc only the files that XNAT is missing (the path ends with the instance ID)."""
     for plan in plans:
+        print(f"   {plan.label}: copying {plan.files_to_send} file(s) from Orthanc...")
         for paths in plan.to_send.values():
             for path in paths:
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -247,6 +273,19 @@ def compare_or_send(action, patient_id, staging_folder):
         labels[orthanc_ids[plan.study.uid]] = LABEL_FOR_STATUS[plan.status]
 
     plans_to_send = [plan for plan in plans if plan.to_send]
+
+    # Sent a few minutes ago: what XNAT does not show yet is still being archived, never send it twice.
+    if patient_id in sessions_being_archived:
+        if not plans_to_send:
+            print("   Everything sent is now in XNAT.")
+            sessions_being_archived.pop(patient_id, None)
+            return labels
+        print(f"   Sent recently: XNAT is still archiving {', '.join(plan.label for plan in plans_to_send)}. "
+              f"Nothing is sent again; compared again automatically as soon as XNAT shows them.")
+        for plan in plans_to_send:
+            labels[orthanc_ids[plan.study.uid]] = LABEL_SENT
+        return labels
+
     if action == "compare" or not plans_to_send:
         return labels
 
@@ -260,33 +299,48 @@ def compare_or_send(action, patient_id, staging_folder):
 
     for plan in plans_to_send:
         labels[orthanc_ids[plan.study.uid]] = LABEL_SENT
-    last_send_time[patient_id] = time.time()
-    compare_later = threading.Timer(MINUTES_BEFORE_COMPARING_AGAIN * 60, compare_after_send, args=(patient_id,))
-    compare_later.daemon = True
-    compare_later.start()
+    sessions_being_archived[patient_id] = (patient["subject_id"], [plan.label for plan in plans_to_send])
     return labels
 
 
-def compare_after_send(patient_id):
-    last_send_time.pop(patient_id, None)
-    process_patient("compare", patient_id, user="")
+def wait_until_xnat_shows_them(patient_id):
+    """Step 4 of the upload scripts: every 30 seconds, show which sent sessions XNAT already shows."""
+    subject_id, session_labels = sessions_being_archived[patient_id]
+    prefix = f"[{patient_id[:8]}] "
+    log(prefix + f"4. Waiting for XNAT to archive {len(session_labels)} session(s) "
+                 f"(about 10 min, at most {MINUTES_TO_WAIT_FOR_XNAT} min)...")
+    client = XnatClient()
+    started = time.time()
+    while True:
+        time.sleep(30)
+        seconds = round(time.time() - started)
+        try:
+            response = client.get(f"/data/projects/{PROJECT}/subjects/{subject_id}/experiments",
+                                  params={"format": "json"})
+            visible = {experiment["label"] for experiment in response.json()["ResultSet"]["Result"]}
+        except Exception as exception:
+            log(prefix + f"   [{seconds:>4}s] could not ask XNAT ({exception.__class__.__name__}), retrying...")
+            continue
+        pending = [label for label in session_labels if label not in visible]
+        log(prefix + f"   [{seconds:>4}s] {len(session_labels) - len(pending)}/{len(session_labels)} visible"
+                     f" | Pending: {', '.join(pending) or '-'}")
+        if not pending:
+            log(prefix + "5. [ALL DONE] All sessions are visible in XNAT.")
+            return
+        if seconds >= MINUTES_TO_WAIT_FOR_XNAT * 60:
+            log(prefix + f"5. [TIMEOUT] still not visible after {MINUTES_TO_WAIT_FOR_XNAT} min: {', '.join(pending)}"
+                         " (see the XNAT prearchive)")
+            return
 
 
 def process_patient(action, patient_id, user):
     with one_patient_at_a_time:
-        sent = last_send_time.get(patient_id)
-        if sent is not None:
-            minutes_left = round(MINUTES_BEFORE_COMPARING_AGAIN - (time.time() - sent) / 60)
-            log(f"patient {patient_id}: sent recently, XNAT is archiving it. Compared again in {minutes_left} min.")
-            for study_id in study_ids_of_patient(patient_id):
-                set_label(study_id, LABEL_SENT)
-            return
-
+        log(f"{action} patient {patient_id}: started")
         started = time.time()
+        already_waiting_for_xnat = patient_id in sessions_being_archived
         staging_folder = Path(tempfile.mkdtemp(prefix="xnat-bridge-", dir="/var/tmp"))
-        xnat_tools_output = io.StringIO()
         try:
-            with contextlib.redirect_stdout(xnat_tools_output):
+            with contextlib.redirect_stdout(LogEachLine(patient_id)):  # print() -> Orthanc logs, line by line
                 labels = compare_or_send(action, patient_id, staging_folder)
             error = None
         except BridgeError as exception:
@@ -295,10 +349,6 @@ def process_patient(action, patient_id, user):
             error = f"{exception.__class__.__name__}: {exception}"
         finally:
             shutil.rmtree(staging_folder, ignore_errors=True)
-
-        for line in xnat_tools_output.getvalue().splitlines():
-            if line.strip():
-                log(f"[{patient_id[:8]}] {line}")
 
         if error:
             labels = {study_id: LABEL_ERROR for study_id in study_ids_of_patient(patient_id)}
@@ -313,6 +363,13 @@ def process_patient(action, patient_id, user):
                                  json.dumps(summary))
         except Exception:
             pass  # audit logs need the authorization plugin
+
+    # After a send: wait for XNAT outside the lock (other patients can be processed meanwhile), then compare
+    just_sent = patient_id in sessions_being_archived and not already_waiting_for_xnat
+    if action == "send" and just_sent:
+        wait_until_xnat_shows_them(patient_id)
+        sessions_being_archived.pop(patient_id, None)
+        process_patient("compare", patient_id, user)
 
 
 # ------------------------------------------------------------------ buttons

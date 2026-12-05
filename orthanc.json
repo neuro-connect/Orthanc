@@ -63,32 +63,12 @@
             },
             "Refresh": true,
             "StartMessage": "Running Epinsight"
-          },
-          // XNAT bridge (plugins/xnat-plugin): acts on the whole patient, the result is an XNAT_* label on each study
-          {
-            "HttpMethod": "POST",
-            "Id": "xnat-send",
-            "Tooltip": "Send this patient to XNAT (all their studies, only what is missing)",
-            "Icon": "bi bi-cloud-arrow-up",
-            "Url": "../../xnat/send",
-            "Payload": { "id": "{UUID}" },
-            "Refresh": true,
-            "StartMessage": "Sending the patient to XNAT: reload the page to follow the XNAT_* labels"
-          },
-          {
-            "HttpMethod": "POST",
-            "Id": "xnat-compare",
-            "Tooltip": "Compare this patient with XNAT (nothing is sent)",
-            "Icon": "bi bi-cloud-check",
-            "Url": "../../xnat/compare",
-            "Payload": { "id": "{UUID}" },
-            "Refresh": true,
-            "StartMessage": "Comparing the patient with XNAT: reload the page to see the XNAT_* labels"
           }
         ],
         "instance": [],
         "series": [],
         "bulk-studies": [
+          // XNAT bridge (plugins/xnat-plugin): select studies, then send or compare their patients; the result is an XNAT_* label on each study
           {
             "HttpMethod": "POST",
             "Id": "xnat-send-bulk",

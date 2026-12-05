@@ -95,7 +95,7 @@ Toutes les URLs `http://localhost/...` du template doivent être remplacées de 
 | `DicomModalities` | PACS/modalités distants autorisés à communiquer avec Orthanc. Deux formats supportés : `{"AET": "...", "Host": "...", "Port": ...}` (objet) ou `["AET", "Host", Port]` (tableau) |
 | `OrthancExplorer2.CustomLogoUrl`, `CustomTitle`, `Theme` | Branding de l'interface (voir [Customisation](#customisation)) |
 | `OrthancExplorer2.UiOptions.OhifViewer3PublicRoot` | Doit correspondre à `PUBLIC_OHIF_ROOT` dans `docker-compose.yml` |
-| `OrthancExplorer2.UiOptions.CustomButtons.study` | Boutons custom sur la page d'une étude (pipelines IA, passerelle XNAT) |
+| `OrthancExplorer2.UiOptions.CustomButtons.study` | Boutons custom sur la page d'une étude (pipelines IA) |
 | `OrthancExplorer2.UiOptions.CustomButtons.bulk-studies` | Boutons custom sur une sélection d'études (passerelle XNAT) |
 | `OrthancExplorer2.Keycloak.Url` | URL publique de Keycloak, doit correspondre à `KC_HOSTNAME` |
 | `Authorization.WebServicePassword` | Doit être identique au mot de passe `share-user` défini dans `USERS` (docker-compose) |
